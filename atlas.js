@@ -1,5 +1,8 @@
 'use strict';
 const icons={
+ pause:'<path d="M8 5v14M16 5v14"/>',
+ play:'<path d="m7 4 12 8-12 8z"/>',
+ right:'<path d="M3 12h17m-6-6 6 6-6 6"/>',
  search:'<circle cx="10.8" cy="10.8" r="7.6"/><path d="m16.4 16.4 5 5"/>',
  bookmark:'<path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4Z"/>',
  book:'<path d="M12 6C8.7 3.6 5.3 3.4 2 4.3V19c3.8-.9 7-.4 10 1.6 3-2 6.2-2.5 10-1.6V4.3C18.7 3.4 15.3 3.6 12 6v14.6"/>',
@@ -29,7 +32,6 @@ const icons={
 function icon(key){return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">'+(icons[key]||icons.book)+'</svg>'}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function external(source){return '<a class="ref" href="'+esc(source[1])+'" target="_blank" rel="noopener noreferrer">'+icon('link')+esc(source[0])+'</a>'}
-const glyph='<svg class="star" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><path d="M14 0Q15 13 28 14Q15 15 14 28Q13 15 0 14Q13 13 14 0Z"/></svg>';
 const defaults=()=>({answers:{},notes:{},marked:[],ready:[],last:0,view:'grid',motion:true});
 const storageKey='guhai.study.v1';
 let state=defaults(),memoryOnly=false,mode='',arg='',toastTimer;
@@ -56,7 +58,7 @@ function save(){
 const completed=n=>COURSE[n-1].check.every((q,i)=>state.answers[n+'-'+i]===q[2]);
 const count=()=>COURSE.filter((_,i)=>completed(i+1)).length;
 const nextUnit=()=>state.last&&COURSE[state.last-1]&&!completed(state.last)?+state.last:COURSE.findIndex((_,i)=>!completed(i+1))+1;
-function toast(msg){const n=el('#notice');n.textContent=msg;n.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.classList.remove('visible'),2400)}
+function toast(msg){const n=el('#notice');n.textContent=msg;n.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{n.classList.remove('visible');n.textContent=''},3200)}
 const paths=[['home','学习首页'],['history','股市简史'],['lab','实验室'],['books','藏书阁'],['terms','术语表']];
 function header(){
  const current=mode==='lesson'?'home':mode;
@@ -65,29 +67,48 @@ function header(){
  <button class="icobtn" data-act="search" title="搜索课程、实验和术语（/）" aria-label="站内搜索">${icon('search')}</button>
  <a href="#study" class="personal" aria-label="我的学习" ${current==='study'?'aria-current="page"':''}>${icon('journal')}<span>我的学习</span></a>
  <button class="icobtn mobile-only" aria-label="展开导航" data-act="menu">${icon('menu')}</button></div></div>`;
- el('#foot').innerHTML=`<div class="wrap"><div><b>股海图志</b><span>投资者教育 · 虚拟案例与情景试算，股票投资可能损失全部本金。</span></div><div class="foot-actions"><button class="bare" data-act="motion" aria-pressed="${state.motion}">${state.motion?'关闭动效':'开启动效'}</button><button class="bare" data-act="about">说明与来源</button></div></div>`
+ el('#foot').innerHTML=`<div class="wrap"><div><b>股海图志</b><span>本站用于投资者教育，股票投资可能损失全部本金。</span></div><div class="foot-actions"><button class="bare" data-act="motion" aria-pressed="${state.motion}">${state.motion?'关闭动效':'开启动效'}</button><button class="bare" data-act="about">说明与来源</button></div></div>`
 }
-function progress(){return `<div class="progress"><span>已完成 <b>${count()}</b> / 8 课</span><div class="track" aria-hidden="true"><i style="width:${count()*12.5}%"></i></div></div>`}
+function progress(){return `<div class="progress"><span>已完成 <b>${count()}</b> / 8 课</span><div class="track" aria-hidden="true"><i style="transform:scaleX(${count()/8})"></i></div></div>`}
+const ports=[0,1,4,5,9,12];
+const stops=['远航认股','股份转让','轮船招商局','华尔街股灾','上交所开业','主动 ETF'];
+function crossing(){
+ const points=ports.map(i=>HISTORY[i]);
+ return `<nav class="crossing wrap" aria-label="股市简史精选年代">
+ <a href="#history" class="chronicle">${icon('compass')}<span>股市简史</span>${icon('right')}</a>
+ <div class="sea-route">
+ <svg class="route-line" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
+ <path d="M0 16H600" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+ ${Array.from({length:60},(_,i)=>i%10===5?'':`<path d="M${i*10} 16v${i%2===0?4:2}" stroke="currentColor" vector-effect="non-scaling-stroke"/>`).join('')}
+ </svg>
+ <span class="route-light" aria-hidden="true"></span>
+ ${points.map((t,i)=>`<a href="#history/${t.year.split('–')[0]}" class="port" style="--arrive:${[.01,.21,.34,.47,.62,.93][i]}s" aria-label="${t.year} 年，${t.place}，${t.title}"><b>${t.year.split('–')[0]}</b><span class="bearing" aria-hidden="true"></span><span class="place">${stops[i]}</span><span class="port-question" aria-hidden="true">${t.title}</span></a>`).join('')}
+ </div></nav>`
+}
 function card(n){
  const c=COURSE[n-1],done=completed(n);
  return `<a class="lesson-card${done?' cleared':''}" href="#lesson/${n}">
- <div class="card-art"><img src="art/${c.art}.jpg" alt="${PLATES[n-1]}"><span class="index-tag">第${DAYS[n-1]}课</span>${done?'<span class="done">'+icon('check')+' 已完成</span>':''}</div>
- <div class="card-text"><h3>${c.name}</h3><p>${c.ask}</p><div class="meta"><span>${icon('clock')}${c.mins} 分钟</span><i></i><span>${icon('lab')}${c.lab.length} 个实验</span></div></div></a>`
+ <div class="card-art"><img src="art/${c.art}.jpg" alt="${PLATES[n-1]}" width="780" height="520"></div>
+ <div class="card-text"><div class="chapter-name"><span class="chapter-number" aria-label="第${DAYS[n-1]}课">${String(n).padStart(2,'0')}</span><h3>${c.name}</h3></div>
+ <p>${c.ask}</p><div class="meta"><span>${c.mins} 分钟</span><span>${c.lab.length} 个实验</span>${done?'<span class="done">'+icon('check')+' 已完成</span>':''}</div></div>
+ <span class="course-open" aria-hidden="true">${icon('right')}</span></a>`
 }
 function home(){
  const n=nextUnit(),g=state.view!=='list';
  return `<section class="hero" aria-labelledby="hero-title">
- <div class="sea-art"><img src="art/hero.jpg" fetchpriority="high" alt="海上的三桅商船穿过月光和金色航海经纬线"><div class="stars" aria-hidden="true">${[ [60,19,1.25],[73,8,.8],[88,17,1.1],[94,32,.65],[53,40,.83],[69,63,.66],[83,72,1.15],[65,84,.71],[86,87,.8],[50,70,.56],[76,91,.75],[93,57,.86] ].map(([x,y,w],i)=>`<i style="left:${x}%;top:${y}%;font-size:${w}rem;animation-delay:-${i*.71}s">${glyph}</i>`).join('')}</div></div>
- <div class="wrap hero-body"><div class="kicker"><span></span>${glyph} 股票入门互动课</div>
- <h1 id="hero-title">从一股开始</h1>
- <p>持有航运公司 1% 的股份，你能分多少钱？<br>从合伙远航到现代股市，算清投资的得与失。</p>
- <div class="actions"><a class="btn primary" href="${n?'#lesson/'+n:'#study'}">${icon(n?'book':'check')}${n?(state.last||count()?'继续第'+DAYS[n-1]+'课':'开始第一课'):'查看学习记录'}</a>
- <a href="#history" class="btn muted">${icon('compass')}探索股市简史</a></div></div>
+ <div class="sea-art"><img src="art/hero.jpg" width="1983" height="793" fetchpriority="high" alt="海上的三桅商船穿过月光和金色航海经纬线"><div class="waterlight" aria-hidden="true">${Array.from({length:13},(_,i)=>`<i style="--glint:${i};--drift:${(i*29)%43}%;--beam:${(i*17)%23+7}%"></i>`).join('')}</div></div>
+ <div class="wrap hero-body">
+ <div class="hero-lockup"><h1 id="hero-title">从一股开始</h1><span class="seal" aria-hidden="true">股海<br>图志</span></div>
+ <p>你出资 1,000 元，买下商行 1% 的股份，<br>等船回港，能分到多少钱？</p>
+ <div class="actions"><a class="btn primary" href="${n?'#lesson/'+n:'#study'}">${n?(state.last||count()?'继续第'+DAYS[n-1]+'课':'开始第一课'):'查看学习记录'}${icon('right')}</a>
+ <a href="#lab/share" class="try-share">${icon('scale')}试算分红</a></div></div>
+ <button type="button" class="sea-switch" data-act="sea-motion" aria-label="暂停动效"></button>
+ ${crossing()}
  </section>
- <section class="wrap course-path"><div class="section-row"><div class="heading">${icon('map')}<h2>学习航线</h2></div><div class="course-right">${progress()}
- <div class="layout-toggle"><button class="icobtn" data-layout="grid" aria-label="卡片视图" title="卡片视图" aria-pressed="${g}">${icon('grid')}</button><button class="icobtn" data-layout="list" aria-label="列表视图" title="列表视图" aria-pressed="${!g}">${icon('list')}</button></div></div></div>
- <div class="course-grid ${g?'':'list-mode'}">${COURSE.map((_,i)=>card(i+1)).join('')}</div></section>
- <section class="wrap teaser"><div><div class="kicker">${glyph} 动手试算</div><h2>跌了一半，再涨一半呢？</h2><p>先猜一个数字，再看 10,000 元经历两次涨跌后还剩多少。</p><a href="#lab/drop" class="btn muted">${icon('trend')}进入回本实验</a></div>
+ <section class="wrap course-path"><div class="section-row"><div class="heading"><h2>学习航线</h2></div><div class="course-right">${progress()}
+ <div class="layout-toggle" role="group" aria-label="课程布局"><button class="icobtn" data-layout="grid" aria-label="图文视图" title="图文视图" aria-pressed="${g}">${icon('grid')}</button><button class="icobtn" data-layout="list" aria-label="列表视图" title="列表视图" aria-pressed="${!g}">${icon('list')}</button></div></div></div>
+ <div class="course-grid ${g?'':'list-mode'}">${[0,4].map(start=>`<div class="volume">${COURSE.slice(start,start+4).map((_,i)=>card(i+start+1)).join('')}</div>`).join('')}</div></section>
+ <section class="wrap teaser"><div><h2>跌了一半，再涨一半呢？</h2><p>先猜一个数字，再看 10,000 元经历两次涨跌后还剩多少。</p><a href="#lab/drop" class="btn muted">${icon('trend')}进入回本实验</a></div>
  <div class="tease-plot">${curve([[10000,5000,7500]],['10,000 元','下跌 50%','反弹 50%'],'先跌一半再反弹一半，仍然低于起点')}</div></section>`
 }
 function crumb(back,label,current){return `<div class="crumb"><a href="#${back}">${label}</a><span>/</span><span>${current}</span></div>`}
@@ -96,10 +117,10 @@ function mark(id){
  return `<button class="mark bare" data-mark="${id}" aria-pressed="${on}">${icon('bookmark')}${on?'已收藏':'收藏'}</button>`
 }
 const tabs=(list,active,name)=>`<div class="tabs" role="group" aria-label="${name}">${list.map(([id,text])=>`<button data-tab="${id}" aria-pressed="${active===id}">${text}</button>`).join('')}</div>`;
-function titleBlock(name,sub,key){
- return `<div class="page-head"><div class="heading">${icon(key)}<h1>${name}</h1></div><p>${sub}</p></div>`
+function titleBlock(name,sub){
+ return `<div class="page-head"><h1>${name}</h1><p>${sub}</p></div>`
 }
-function miniUnit(n,section=''){return `<a class="unit-link" href="#lesson/${n}${section}">${icon('book')}第${DAYS[n-1]}课 · ${COURSE[n-1].name}</a>`}
+function miniUnit(n,section=''){return `<a class="unit-link" href="#lesson/${n}${section}">${icon('book')}第${DAYS[n-1]}课　${COURSE[n-1].name}</a>`}
 function voice(v){return `<figure class="voice"><div aria-hidden="true">“</div><blockquote>${v.quote}</blockquote><figcaption>${v.name}　<span>${v.credit}</span></figcaption><details><summary>读人物故事</summary><p>${v.story}</p>${external(['查看原始出处',v.url])}</details></figure>`}
 function quiz(n){
  const c=COURSE[n-1];
@@ -109,20 +130,20 @@ function quiz(n){
  }).join('')+`<div class="actions"><span class="result-copy">${completed(n)?icon('check')+' 已完成本课':'两题答对后，计入学习进度。'}</span><button class="bare" data-act="again">${icon('reset')}重新答题</button></div>`
 }
 function unitNavigation(n){
- return `<div class="endnav">${n>1?`<a class="btn muted" href="#lesson/${n-1}">上一课</a>`:'<a class="btn muted" href="#home">课程目录</a>'}<a class="btn primary" href="${n<8?'#lesson/'+(n+1):'#study'}">${n<8?'下一课 · '+COURSE[n].name:'回顾我的学习'}</a></div>`
+ return `<div class="endnav">${n>1?`<a class="btn muted" href="#lesson/${n-1}">上一课</a>`:'<a class="btn muted" href="#home">课程目录</a>'}<a class="btn primary" href="${n<8?'#lesson/'+(n+1):'#study'}">${n<8?'下一课　'+COURSE[n].name:'回顾我的学习'}</a></div>`
 }
 function lesson(n){
  const c=COURSE[n-1],v=VOICES.find(x=>x.unit===n);
  state.last=n;save();
  const body=c.sections.map(([h,...paras],i)=>`<section class="reading" id="sec${i}"><h2>${h}</h2>${paras.map(p=>'<p>'+p+'</p>').join('')}${FIGURES[n-1].after===i?figure(n):''}</section>`).join('');
  return `<div class="wrap"><div class="section-row compact">${crumb('home','学习航线','第'+DAYS[n-1]+'课')}${mark('lesson/'+n)}</div>
- <section class="unit-title"><img src="art/${c.art}.jpg" alt="${PLATES[n-1]}"><div><div class="kicker">${c.name}<span class="dot"></span>${c.mins} 分钟</div><h1>${c.ask}</h1><p>${c.lead}</p></div></section>
+ <section class="unit-title"><img src="art/${c.art}.jpg" alt="${PLATES[n-1]}"><div><h1>${c.ask}</h1><p>${c.lead}</p><div class="unit-meta">${c.name}<span>${c.mins} 分钟</span><span>${c.lab.length} 个实验</span></div></div></section>
  <div class="reading-layout">
  <aside class="unit-aside"><div class="lesson-tools"><button data-act="toc">${icon("list")}本课目录</button><button data-act="vocab">${icon("book")}本课术语</button></div><div class="toc"><strong>本课目录</strong>${c.sections.map(([h],i)=>`<button data-go="sec${i}">${h}</button>`).join('')}${c.lab.map(id=>`<button data-go="sim-${id}">${icon('lab')}${LABS[id].title}</button>`).join('')}<button data-go="quiz">${icon('check')}随堂小测</button><button data-go="notes">${icon('journal')}笔记与资料</button><div class="termcloud">${TERMS.map(([t,,,u],i)=>u===n?`<button data-term="${i}">${t}</button>`:'').join('')}</div></div></aside>
- <article class="unit-content prose"><p class="scope">${icon('compass')} ${n===7?'沪市主板普通 A 股 · 规则查阅于 2026 年 12 月':'远洋商行为虚构案例，金额为人民币。'}</p>
+ <article class="unit-content prose"><p class="scope">${icon('compass')} ${n===7?'沪市主板普通 A 股，规则查阅于 2026 年 12 月':'远洋商行为虚构案例，金额为人民币。'}</p>
  ${body}
  ${c.lab.map(id=>labMarkup(id)).join('')}
- <aside class="insight"><h3>${c.note[0]}</h3><p>${c.note[1]}</p><a href="#history/${c.year}">${icon('scroll')} 关联史料 · ${HISTORY.find(x=>x.year.startsWith(c.year)).title}</a></aside>
+ <aside class="insight"><h3>${c.note[0]}</h3><p>${c.note[1]}</p><a href="#history/${c.year}">${icon('scroll')} 关联史料　${HISTORY.find(x=>x.year.startsWith(c.year)).title}</a></aside>
  ${v?voice(v):''}
  <section id="quiz" class="quiz"><div class="heading">${icon('check')}<h2>随堂小测</h2></div><div id="questions">${quiz(n)}</div></section>
  <section id="notes"><div class="section-row"><h2>我的笔记</h2><small id="saved">${memoryOnly?'仅本次有效':'自动保存在本机'}</small></div><textarea aria-label="第${n}课笔记" data-note="${n}" rows="4" maxlength="6000" placeholder="试着用自己的话回答本课开头的问题。">${esc(state.notes[n]||'')}</textarea></section>
@@ -132,31 +153,34 @@ function lesson(n){
 }
 function historyPage(id){
  const k=HISTORY.findIndex(h=>h.year.startsWith(id)),i=k<0?0:k,h=HISTORY[i],src=['hero','market','basket','market','shares','risk','ledger','basket','value','trade','ledger','mind','trade'][i];
- return `<div class="wrap sub">${titleBlock('股市简史','从远航认股到今天的交易所，沿时间线读懂股东、市场与规则怎样一起变化。','scroll')}
+ return `<div class="wrap sub">${titleBlock('股市简史','从远航认股到今天的交易所，沿时间线读懂股东、市场与规则怎样一起变化。')}
  <div class="history-layout"><nav class="years" aria-label="历史年份">${HISTORY.map((t,j)=>`<a href="#history/${t.year.split('–')[0]}" ${i===j?'aria-current="step"':''}><b>${t.year}</b><span>${t.place}</span></a>`).join('')}</nav>
- <article class="history-article"><div class="history-art"><img src="art/${src}.jpg" alt="章节主题插画"><div><strong>${h.year}</strong><span>${h.place} · 情境插画</span></div></div>
- <div class="history-text prose"><h2>${h.title}</h2><p>${h.story}</p><div class="explain">${h.lesson}</div>${miniUnit(h.unit)}<div class="refs">${h.links.map(external).join('')}</div><div class="endnav">${i?`<a href="#history/${HISTORY[i-1].year.split('–')[0]}" class="btn muted">上一段</a>`:'<span></span>'}${i<HISTORY.length-1?`<a class="btn primary" href="#history/${HISTORY[i+1].year.split('–')[0]}">下一段 · ${HISTORY[i+1].year}</a>`:'<a class="btn primary" href="#lesson/1">开始第一课</a>'}</div></div></article></div></div>`
+ <article class="history-article"><div class="history-art"><img src="art/${src}.jpg" alt="章节主题插画"><div><strong>${h.year}</strong><span>${h.place}　情境插画</span></div></div>
+ <div class="history-text prose"><h2>${h.title}</h2><p>${h.story}</p><div class="explain">${h.lesson}</div>${miniUnit(h.unit)}<div class="refs">${h.links.map(external).join('')}</div><div class="endnav">${i?`<a href="#history/${HISTORY[i-1].year.split('–')[0]}" class="btn muted">上一段</a>`:'<span></span>'}${i<HISTORY.length-1?`<a class="btn primary" href="#history/${HISTORY[i+1].year.split('–')[0]}">下一段　${HISTORY[i+1].year}</a>`:'<a class="btn primary" href="#lesson/1">开始第一课</a>'}</div></div></article></div></div>`
 }
 function labPage(id){
  const l=LABS[id];
- if(l)return `<div class="wrap experiment-page">${crumb('lab','实验室',l.title)}${labMarkup(id,true)}<div class="section-row bottom">${miniUnit(l.unit)}<a class="btn muted" href="#lab">全部实验</a></div></div>`;
- return `<div class="wrap sub">${titleBlock('实验室','把同一笔钱放进不同情景，比较得到什么、可能失去什么。年报练习使用历史披露数据，其余金额为教学假设。','lab')}
- <div class="experiments">${Object.entries(LABS).map(([key,o])=>`<a href="#lab/${key}" class="experiment"><span class="lab-icon">${icon(o.icon)}</span><div><small>第${DAYS[o.unit-1]}课</small><h2>${o.title}</h2><p>${o.intro}</p></div></a>`).join('')}</div></div>`
+ if(l)return `<div class="wrap experiment-page">${crumb('lab','实验室','第'+DAYS[l.unit-1]+'课 · '+COURSE[l.unit-1].name)}${labMarkup(id,true)}<div class="section-row bottom">${miniUnit(l.unit)}<a class="btn muted" href="#lab">全部实验</a></div></div>`;
+ return `<div class="wrap sub">${titleBlock('实验室','先猜结果，再调数字。15 个实验按课次排列，年报练习采用历史披露数据，其余金额为教学假设。')}
+ <div class="experiments">${COURSE.map((c,i)=>`<section class="lab-chapter">
+ <a href="#lesson/${i+1}" class="chapter-link"><img src="art/${c.art}.jpg" alt="" width="780" height="520"><h2><span class="chapter-number">${String(i+1).padStart(2,'0')}</span>${c.name}</h2></a>
+ <div>${c.lab.map(key=>`<a href="#lab/${key}" class="experiment"><div><h3>${LABS[key].title}</h3><p>${LABS[key].intro}</p></div>${icon('right')}</a>`).join('')}</div>
+ </section>`).join('')}</div></div>`
 }
 function bookTile(b,i,opened=false){
- return `<article class="book-item"><div class="section-row"><small>${b.group}　·　${b.access}</small>${mark('books/item-'+i)}</div><h${opened?1:2}>${b.title}</h${opened?1:2}><p class="author">${b.author}</p><p>${b.question}</p><details ${opened?'open':''}><summary>怎么读</summary><p>${b.guide}</p><div class="refs">${external([b.access,b.url])}${miniUnit(b.unit)}</div></details></article>`
+ return `<article class="book-item"><div class="section-row"><h${opened?1:2}>${b.title}</h${opened?1:2}>${mark('books/item-'+i)}</div><p class="author">${b.author}<small>${b.group} · ${b.access}</small></p><p>${b.question}</p><details ${opened?'open':''}><summary>怎么读</summary><p>${b.guide}</p><div class="refs">${external([b.access,b.url])}${miniUnit(b.unit)}</div></details></article>`
 }
 function booksPage(id){
  const k=id&&id.startsWith('item-')?Number(id.slice(5)):-1,b=BOOKS[k];
  if(b)return `<div class="wrap single-book">${crumb('books','藏书阁',b.group)}${bookTile(b,k,true)}<a href="#books" class="btn muted">回到全部书目</a></div>`;
- return `<div class="wrap sub">${titleBlock('藏书阁','带着一个问题读一本书。书目链接标明出处，人物引文均附语境和原文入口。','book')}
+ return `<div class="wrap sub">${titleBlock('藏书阁','从一个问题选书。展开「怎么读」，查看阅读提示、原书出处和对应课程。')}
  ${tabs(['全部','起步','公司','组合','心理','历史','人物故事'].map(x=>[x,x]),id||'全部','阅读主题')}
  <div class="books">${id==='人物故事'?VOICES.map(v=>voice(v)).join(''):BOOKS.map((b,i)=>!id||id==='全部'||id===b.group?bookTile(b,i):'').join('')}</div></div>`
 }
 function studyPage(){
  const notes=Object.entries(state.notes).filter(([k,v])=>v.trim()&&COURSE[k-1]);
  const last=nextUnit();
- return `<div class="wrap sub study">${titleBlock('我的学习',memoryOnly?'浏览器存储受限。本页仍可学习，请在离开前导出记录。':'学习记录仅保存在当前浏览器。换设备、切换在线与离线版本或清理浏览器数据前，请先备份进度。','journal')}
+ return `<div class="wrap sub study">${titleBlock('我的学习',memoryOnly?'浏览器存储受限。本页仍可学习，请在离开前导出记录。':'学习记录仅保存在当前浏览器。换设备、切换在线与离线版本或清理浏览器数据前，请先备份进度。')}
  <div class="studystats">${progress()}<span>买入前核对 ${state.ready.filter(Boolean).length} / 6 项</span><div class="actions"><a class="btn primary" href="${last?'#lesson/'+last:'#lab/decision'}">${last?'学习第'+DAYS[last-1]+'课':'回顾买入前检查'}</a><button class="btn muted" data-act="export">${icon('download')}导出文字版</button></div></div>
  <details class="backups"><summary>备份进度或从其他设备恢复</summary><p>「导出文字版」适合阅读和打印。要继续学习，请下载 JSON 备份，把文件带到另一台设备或另一个版本，打开「我的学习」恢复。文件只由当前浏览器读取，含笔记，请自行保管。</p><div class="actions"><button class="btn muted" data-act="backup">${icon('download')}下载进度备份</button><button class="btn muted" data-act="restore">从文件恢复</button><input hidden type="file" accept=".json,application/json" id="read-backup" aria-label="选择进度备份"></div></details>
  <div class="lesson-list">${COURSE.map((c,i)=>`<a href="#lesson/${i+1}"><span>第${DAYS[i]}课　${c.name}</span><span>${completed(i+1)?icon('check')+'已完成':c.check.filter((q,j)=>state.answers[(i+1)+'-'+j]===q[2]).length+' / 2 题'}</span></a>`).join('')}</div>
@@ -181,7 +205,7 @@ function score(needle,title,description){
 }
 function termsPage(id){
  const only=Number(id)||0;
- return `<div class="wrap sub">${titleBlock('术语表','80 个常见词，点开看白话解释。输入中文、英文缩写或关键词即可查找。','journal')}
+ return `<div class="wrap sub">${titleBlock('术语表','80 个常见词，点开看白话解释。输入中文、英文缩写或关键词即可查找。')}
  <label class="find">${icon('search')}<input type="search" id="termquery" aria-label="搜索术语" placeholder="输入股息、PE、ETF…"></label>
  ${tabs([['0','全部'],...DAYS.map((d,i)=>[String(i+1),'第'+d+'课'])],String(only),'按课程筛选')}
  <div id="termlist">${termList('',only)}</div></div>`
@@ -197,7 +221,7 @@ function searchResult(q){
  const needle=norm(q);
  const hits=needle?src.map(x=>[x,score(needle,x[1],x[3])]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]):[src[0],src[2],src.find(x=>x[2]==='lab/split'),src.find(x=>x[2]==='lab/settlement'),src.find(x=>x[2]==='lab/drop')];
  return (needle?'<small>找到 '+hits.length+' 项</small>':'<small>试试这些内容</small>')+hits.map(([k,t,r])=>{
- const inner='<small>'+k+'</small><span>'+t+'</span>';
+ const inner='<small>'+k+'</small><span>'+t.replace(' · ','　')+'</span>';
  return r.startsWith('term-')?'<button data-term="'+r.slice(5)+'">'+inner+'</button>':r.startsWith('voice-')?'<button data-voice="'+r.slice(6)+'">'+inner+'</button>':'<a href="#'+r+'">'+inner+'</a>'
  }).join('')+(hits.length?'':'<p>试试其他关键词，如「仓位」或「现金流」。</p>')
 }
@@ -228,9 +252,9 @@ function returnButton(b){
  const field=el('.find input',modal);
  if(field){
   searchMemory={q:field.value,y:modal.scrollTop,index:[...b.parentElement.children].indexOf(b)};
-  return '<button class="back-results" data-act="results">← 返回搜索结果</button>';
+  return '<button class="back-results" data-act="results">返回搜索结果</button>';
  }
- return b.closest('dialog')?'<button class="back-results" data-act="vocab">← 返回本课术语</button>':''
+ return b.closest('dialog')?'<button class="back-results" data-act="vocab">返回本课术语</button>':''
 }
 function learnTerm(i,b){
  const [t,s,d,n]=TERMS[i],inUnit=mode==='lesson'&&n===+arg;
@@ -290,7 +314,8 @@ const actions={
  <p>历史、引文和实验附有来源。外部资料需要联网，书目介绍可能需付费购书。境外资料用来解释原理，交易规则以本地市场为准。笔记和进度仅保存到本浏览器，切换版本可在「我的学习」里手动备份与恢复。</p>
  <details><summary>主要参考资料（${Object.keys(SOURCES).length}）</summary><div class="refs">${Object.values(SOURCES).map(external).join('')}</div></details>
  <p class="font-note">标题使用 Noto Serif SC，数字使用 Crimson Pro。<a href="art/OFL.txt" download="股海图志-字体授权.txt">下载字体授权</a></p></div>`),
- motion:()=>{state.motion=!state.motion;save();document.documentElement.classList.toggle('still',!state.motion);const b=el('[data-act="motion"]');b.textContent=state.motion?'关闭动效':'开启动效';b.setAttribute('aria-pressed',state.motion);toast(state.motion?'动效已启用，仍遵循系统减少动效设置':'动效已关闭')},
+ 'sea-motion':()=>actions.motion(),
+ motion:()=>{state.motion=!state.motion;save();atlasMotion.sync();toast(state.motion?'动效已启用，仍遵循系统减少动效设置':'动效已关闭')},
  again:()=>{COURSE[+arg-1].check.forEach((_,i)=>delete state.answers[arg+'-'+i]);save();el('#questions').innerHTML=quiz(+arg);el('#quiz').scrollIntoView({block:'start'});el('#questions button').focus({preventScroll:true})},
  'all-terms':()=>{if(+arg)location.hash='terms';else{el('#termquery').value='';el('#termlist').innerHTML=termList();el('#termquery').focus()}},
  clear:()=>popup('清除本机学习记录？','<p>将清除这台设备上本版本的答题进度、收藏、检查项和笔记，无法撤销。若需留存，请先下载进度备份。</p><div class="actions"><button class="btn primary" data-act="close">取消</button><button class="btn muted" data-act="confirm-clear">确认清除</button></div>'),
@@ -310,9 +335,9 @@ document.addEventListener('click',e=>{
   return
  }
  if(d.act&&actions[d.act])actions[d.act]();
- if(d.layout){state.view=d.layout;save();el('.course-grid').classList.toggle('list-mode',d.layout==='list');all('[data-layout]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}
+ if(d.layout&&d.layout!==state.view){state.view=d.layout;save();atlasMotion.layout(d.layout)}
  if(d.go&&modal.open)modal.close();
- if(d.go)el('#'+d.go)?.scrollIntoView({behavior:state.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});
+ if(d.go)el('#'+d.go)?.scrollIntoView({behavior:atlasMotion.enabled()?'smooth':'instant',block:'start'});
  if(d.term!==undefined)learnTerm(+d.term,b);
  if(d.voice!==undefined){const v=VOICES[+d.voice];popup('人物故事',returnButton(b)+voice(v)+miniUnit(v.unit));el('details',modal).open=true}
  if(d.tab!==undefined){
@@ -322,7 +347,12 @@ document.addEventListener('click',e=>{
  if(d.mark){
    const on=state.marked.includes(d.mark);
    if(on)state.marked=state.marked.filter(x=>x!==d.mark);else state.marked.push(d.mark);
-   save();if(mode==='study')render(false);else{b.outerHTML=mark(d.mark);el('[data-mark="'+d.mark+'"]')?.focus({preventScroll:true})}
+   save();if(mode==='study')render(false);else{
+    b.outerHTML=mark(d.mark);
+    const saved=el('[data-mark="'+d.mark+'"]');
+    saved?.focus({preventScroll:true});
+    atlasMotion.enter(el('svg',saved),0,on?3:-5,240)
+   }
    toast(on?'已取消收藏':'已放入「我的学习」')
  }
  if(d.answer){
@@ -333,7 +363,8 @@ document.addEventListener('click',e=>{
    const newButton=el('[data-answer="'+d.answer+'"][data-choice="'+d.choice+'"]');
    window.scrollBy(0,newButton.getBoundingClientRect().top-oldTop);
    newButton.focus({preventScroll:true});
-   if(completed(n)&&!was)toast(count()===8?'八课全部完成，去我的学习回顾吧':'第'+DAYS[n-1]+'课完成 · '+count()+' / 8 课')
+   atlasMotion.enter(el('.quiz-result',newButton.closest('fieldset')),0,6,240);
+   if(completed(n)&&!was)toast(count()===8?'八课全部完成，去我的学习回顾吧':'第'+DAYS[n-1]+'课完成，'+count()+' / 8 课')
    else if(state.answers[d.answer]!==COURSE[n-1].check[index][2])toast('看看解析，可以重新选择')
  }
 });
@@ -389,6 +420,7 @@ function recallPage(s){
  window.scrollTo(0,y)
 }
 function render(toStart=true){
+ const from=mode,year=lastYear;
  if(toStart){rememberPage();currentView=viewKey()}
  if(modal.open)modal.close();
  let hash='';try{hash=decodeURIComponent(location.hash.slice(1))}catch{}
@@ -419,6 +451,7 @@ function render(toStart=true){
   if(previous)recallPage(previous);
   else if(mode==='lesson'&&hash.split('/')[2]==='notes')jumpNotes();
  }
+ atlasMotion.mount(from,year,toStart&&!views.has(currentView)&&!hash.endsWith('/notes'));
 }
 history.scrollRestoration='manual';
 window.addEventListener('hashchange',()=>render());

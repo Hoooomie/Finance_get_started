@@ -12,16 +12,16 @@ const rows=arr=>`<dl class="breakdown">${arr.map(([a,b])=>'<div><dt>'+a+'</dt><d
 const say=(s,warn=false)=>`<div class="explain ${warn?'warn':''}">${s}</div>`;
 function bars(list){
  const max=Math.max(1,...list.map(d=>Math.abs(d[1])));
- return '<div class="bars">'+list.map(([name,v,label,color])=>`<div><span>${name}</span><span>${label||money(v,0)}</span></div><div class="track"><i class="${color||(v<0?'lossbar':'')}" style="width:${100*Math.abs(v)/max}%"></i></div>`).join('')+'</div>'
+ return '<div class="bars">'+list.map(([name,v,label,color])=>`<div><span>${name}</span><span>${label||money(v,0)}</span></div><div class="track"><i class="${color||(v<0?'lossbar':'')}" style="transform:scaleX(${Math.abs(v)/max})"></i></div>`).join('')+'</div>'
 }
 function curve(series,labels,desc) {
  const vals=series.flat(),min=Math.min(...vals,0),max=Math.max(...vals,1);
  const coords=row=>row.map((y,i)=>[16+348*i/(row.length-1),126-109*(y-min)/(max-min)]);
  const svg=series.map((row,i)=>{
  const dots=coords(row),p=dots.map(d=>d.join(',')).join(' ');
- return `<polygon fill="${i?'#6ed9ce':'#f3c47a'}" opacity=".07" points="16,126 ${p} 364,126"/><polyline points="${p}" stroke="${i?'#6ed9ce':'#f3c47a'}" fill="none" stroke-linejoin="round" stroke-width="2.8"/>`+dots.map(([x,y],k)=>row.length<=6||k===row.length-1?`<circle cx="${x}" cy="${y}" r="4.6" fill="${i?'#6ed9ce':'#f3c47a'}" stroke="#102535" stroke-width="1.8"/>`:'').join('')
+ return `<polygon fill="${i?'var(--aqua)':'var(--gold)'}" opacity=".07" points="16,126 ${p} 364,126"/><polyline points="${p}" stroke="${i?'var(--aqua)':'var(--gold)'}" fill="none" stroke-linejoin="round" stroke-width="2.8"/>`+dots.map(([x,y],k)=>row.length<=6||k===row.length-1?`<circle cx="${x}" cy="${y}" r="4.6" fill="${i?'var(--aqua)':'var(--gold)'}" stroke="var(--control)" stroke-width="1.8"/>`:'').join('')
  }).join('');
- return `<div class="curve"><svg viewBox="0 0 380 136" role="img" aria-label="${desc}">${[18,54,90,126].map(y=>`<path d="M16 ${y}h348" stroke="#99b2c9" stroke-dasharray="2 5" opacity=".35"/>`).join('')}${svg}</svg><div>${labels.map(l=>'<span>'+l+'</span>').join('')}</div></div>`
+ return `<div class="curve"><svg viewBox="0 0 380 136" role="img" aria-label="${desc}">${[18,54,90,126].map(y=>`<path d="M16 ${y}h348" stroke="var(--label-deep)" stroke-dasharray="2 5" opacity=".35"/>`).join('')}${svg}</svg><div>${labels.map(l=>'<span>'+l+'</span>').join('')}</div></div>`
 }
 // All currency components in this example are rounded independently to the cent.
 // Whole-lot trades have integral yuan amounts. Rates are in hundred-thousandths.
@@ -180,8 +180,8 @@ function labMarkup(id,standalone=false){
  const key='field-'+id+i;
  return `<div class="range-group"><div><label for="${key}">${name}${unit?'（'+unit+'）':''}</label><input class="value-box" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${initial.toFixed(dec||0)}" data-ix="${i}" aria-label="${name}数值"></div><input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${initial}" data-ix="${i}"><div class="ends"><span>${fmt(min,dec||0)}</span><span>${fmt(max,dec||0)}</span></div></div>`
  }).join('');
- return `<section class="lab ${l.special?'special':''}" id="sim-${id}" data-sim="${id}"><div class="lab-heading"><span>${icon(l.icon)} 互动实验</span><button class="bare" data-act="reset-lab">${icon('reset')} 重置</button></div>
- <h${standalone?'1':'3'}>${l.title}</h${standalone?'1':'3'}><p class="lab-intro">${l.intro}</p>
+ return `<section class="lab ${l.special?'special':''}" id="sim-${id}" data-sim="${id}"><div class="lab-heading"><h${standalone?'1':'2'}>${l.title}</h${standalone?'1':'2'}><button class="bare" data-act="reset-lab">${icon('reset')} 重置</button></div>
+ <p class="lab-intro">${l.intro}</p>
  <div class="lab-pair">${l.special?'':`<div class="controls"><button class="live-summary" type="button" data-detail><span></span><b>查看明细 ↓</b></button>${sliders}<div class="presets">${l.quick.map(([txt],i)=>`<button data-preset="${i}">${txt}</button>`).join('')}</div><small class="validation" role="status"></small></div>`}<div class="lab-out" aria-live="polite" aria-atomic="true"></div></div>
  <details class="method"><summary>计算方法与适用范围</summary><p>${l.method}</p>${external(SOURCES[l.src])}</details></section>`
 }
@@ -223,6 +223,7 @@ function reportExperiment(box,out){
   '<div class="report-answer" aria-live="polite"></div>';
  let indicator=1,base=1;
  function read(){
+  const previous=atlasMotion.measure(out);
   const [lbl,v,learn]=statementTable[indicator];
   const d=(v[2]/v[base]-1)*100;
   const value=x=>fmt(x/1e8,2)+' 亿元';
@@ -232,6 +233,7 @@ function reportExperiment(box,out){
   el('.report-chart',out).innerHTML=bars(v.map((x,i)=>[(2022+i)+' 年'+(i<2?'（调整后）':''),x,value(x),i===2?'aqua':'']));
   el('.report-answer',out).innerHTML=big(lbl+'相较 '+(2022+base)+' 年',signed(d,2),'对比基数为 '+value(v[base]),signClass(d))+
   say((base?'2023 年的起点较低，改用 2022 年作参照，结论还一样吗？':'2024 年超过了 2023 年，但仍低于 2022 年。这里算的是两年间的总变化。')+' '+learn)
+  atlasMotion.changed(out,previous)
  }
  all('[data-indicator]',out).forEach(b=>b.onclick=()=>{indicator=+b.dataset.indicator;read()});
  all('[data-base]',out).forEach(b=>b.onclick=()=>{base=+b.dataset.base;read()});
@@ -247,17 +249,21 @@ function initLab(box){
   printDecision(out);reset.onclick=()=>{state.ready=[];save();printDecision(out)};return
  }
  const inputs=all('[type=range]',box),num=all('[type=number]',box),note=el('.validation',box);
- function render(editing=-1){
+ function render(editing=-1,animate=false){
+  const previous=animate?atlasMotion.measure(out):null;
   inputs.forEach((e,i)=>{
    const v=+e.value;
    if(i!==editing)num[i].value=v.toFixed(l.inputs[i][6]||0);
    e.style.setProperty('--fill',100*(v-e.min)/(e.max-e.min)+'%')
   });
-  out.innerHTML=l.result(...inputs.map(e=>+e.value));
+  const values=inputs.map(e=>+e.value);
+  all('[data-preset]',box).forEach((b,i)=>b.setAttribute('aria-pressed',values.every((v,j)=>v===l.quick[i][j+1])));
+  out.innerHTML=l.result(...values);
   const metric=el('.metric',out),sticky=el('.live-summary span',box);
   if(metric)sticky.innerHTML=el('span',metric).outerHTML+el('strong',metric).outerHTML
+  atlasMotion.changed(out,previous)
  }
- function set(vals){inputs.forEach((e,i)=>e.value=vals[i]);note.textContent='';render()}
+ function set(vals){inputs.forEach((e,i)=>e.value=vals[i]);note.textContent='';render(-1,true)}
  inputs.forEach((e,i)=>{
   e.oninput=()=>{note.textContent='';render()};
   num[i].oninput=()=>{
@@ -271,7 +277,7 @@ function initLab(box){
  out.tabIndex=-1;
  el('[data-detail]',box).onclick=()=>{
   out.focus({preventScroll:true});
-  out.scrollIntoView({block:'start',behavior:state.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'})
+  out.scrollIntoView({block:'start',behavior:atlasMotion.enabled()?'smooth':'instant'})
  };
  reset.onclick=()=>set(l.inputs.map(a=>a[5]));render()
 }
